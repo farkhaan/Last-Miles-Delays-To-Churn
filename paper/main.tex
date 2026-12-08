@@ -1,0 +1,160 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{natbib}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black,
+            pdftitle={From Last-Mile Delays to Repeat Purchase},
+            pdfauthor={Farkhan Mustafazade}]{hyperref}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{\fill}
+    {\LARGE\bfseries From Last-Mile Delays to Repeat Purchase:\par}
+    \vspace{0.6em}
+    {\large Delivery Delays, Customer Outcomes, and Retention Scenarios\\
+    in Marketplace E-Commerce\par}
+    \vspace{2.5em}
+    {\large Farkhan Mustafazade\par}
+    \vspace{0.5em}
+    {\small B.Sc.\ Data Science (Business Analytics), Catholic University of Eichst\"att-Ingolstadt (KU)\par}
+    \vspace{0.3em}
+    {\small Ingolstadt, Germany\par}
+    \vspace{2.5em}
+    {\normalsize December 2026\par}
+    \vspace*{\fill}
+\end{titlepage}
+
+\thispagestyle{empty}
+\vspace*{2em}
+\begin{abstract}
+This paper examines first-delivery delays and later customer behavior in the Olist Brazilian marketplace data. A customer-level cohort is formed from each customer's first delivered order. Repeat purchases are identified from all later placed orders, including orders that were not delivered, and follow-up is censored at the latest purchase timestamp in the dataset. Descriptive analyses compare review ratings and 180-day repeat purchasing across delay groups. Cross-fitted augmented inverse-probability weighting estimates adjusted associations under measured-confounding assumptions; they do not establish causality. A separate chronological holdout evaluates prediction of low review scores from operational features. Voucher economics are presented only as scenarios under stated assumptions about margin, voucher redemption, and incremental repeat-purchase uplift. Review-text keyword rates are treated as exploratory indicators, not validated complaint prevalence. The analysis is limited by the observational design, sparse repeat purchasing, and uncertain transportability beyond this historical marketplace dataset.
+\end{abstract}
+
+\vspace{1.2em}
+\noindent\textbf{Keywords:} Last-Mile Logistics, Repeat Purchase, Observational Analysis, Survival Analysis, Retention Economics, E-Commerce Operations.
+
+\clearpage
+\setcounter{page}{1}
+
+\section{Introduction}
+Online marketplaces spend substantial money acquiring first-time buyers, so getting those customers to come back for a second order is critical for profitability. In practice, however, logistics teams and marketing teams often track completely different metrics. Supply chain managers focus on freight costs and carrier transit times, while marketing and CRM teams focus on email campaigns, clickstream funnels, and discount codes. A package arriving several days past its promised date may be associated with a lower chance of another purchase, but observational data cannot establish that the delay caused the change.
+
+Earlier operations studies report associations between fulfillment failures and lower satisfaction or future purchasing \citep{rao2011failure,rao2011elsq,griffis2012linking}. Measuring this effect cleanly in real marketplace data is harder than it looks, though, for three practical reasons. First, e-commerce tables do not always make it easy to track individuals across orders, and orders near the end of a dataset have shorter follow-up windows (right-censoring). Second, late deliveries are not random: they happen much more often on cross-state routes, heavier packages, and Black Friday or Christmas peaks. Comparing late and on-time orders directly without adjusting for those factors can mix up delivery failures with seasonal shopping behavior. Third, even if late delivery is associated with lower repeat purchasing, handing out recovery coupons to everyone can lose money if the average order margin is too small to cover the discount \citep{ascarza2018retention}.
+
+This study uses the Olist Brazilian E-Commerce dataset. It asks three descriptive and predictive questions:
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{RQ1:} How do review ratings, exploratory complaint keywords, and 180-day repeat purchases vary across delivery-delay groups?
+    \item \textbf{RQ2:} How large are adjusted associations between late delivery and customer outcomes under measured-confounding assumptions?
+    \item \textbf{RQ3:} How well do operational features predict low review scores in a later-period holdout, and what do illustrative voucher scenarios imply under explicit assumptions?
+\end{itemize}
+
+\section{Related Literature}
+This study draws on three related areas in operations and marketing analytics. Under Expectancy Disconfirmation Theory \citep{oliver1980cognitive}, customers judge an experience against the expectation set beforehand, which in online retail is the estimated delivery date shown at checkout. \citet{rao2011failure} and \citet{rao2011elsq} showed that physical fulfillment failures lower purchase satisfaction, reduce future order frequency, and hurt word-of-mouth referrals \citep{griffis2012linking}. My analysis looks at the same mechanism in a multi-seller marketplace and splits fulfillment delays into seller handling time versus carrier transit time.
+
+On the methods side, survival models \citep{kaplan1958nonparametric,cox1972regression} handle variable follow-up times cleanly, while AIPW \citep{robins1994estimation} can adjust for measured confounders in observational logs under additional assumptions. Adjusted estimates can differ from raw group comparisons, but neither establishes that delays cause a change in repeat buying.
+
+Finally, \citet{ascarza2018retention} showed that targeting customers solely because they have a high churn risk often fails financially ("retention futility"), because many low-margin or unresponsive orders cost more to save than they return. I use illustrative scenario calculations to show how assumed response and order margin affect voucher economics; no voucher treatment effect is estimated.
+
+\section{Data Architecture and Feature Engineering}
+\subsection{Relational Warehouse and Leakage Prevention}
+I loaded all nine raw CSV tables from the Olist public repository \citep{olist2018dataset} into a DuckDB database (\texttt{sql/analytics\_views.sql}). A common pitfall in the Olist dataset is that \texttt{customer\_id} changes on every single order, so repeat buyers can only be tracked using \texttt{customer\_unique\_id}. The cohort contains each buyer's first delivered order ($N=93,350$); it is not necessarily the buyer's first placed order. Follow-up events are built from all later placed orders, irrespective of their eventual delivery status. We identify 836 customers with a subsequent purchase before the first delivery and exclude them from post-delivery at-risk analyses, leaving $N=92,514$. The observation horizon is the latest purchase timestamp in the complete order table. A total of $N=63,038$ customers have at least 180 days of follow-up. Their post-delivery repeat rate is 1.72\%. Unreviewed orders remain missing for review outcomes.
+
+Order item and seller attributes are aggregated across an order. Item price and freight are summed, product weight is summed across items, and category is recorded as mixed when multiple categories occur. Shipping-distance estimates are unavailable for multi-seller orders because no single seller route represents them; missing distances are imputed to the cohort median. The main exposure is delay relative to the estimated delivery date. These choices and the historical data limit interpretation and generalizability.
+
+\subsection{Operational Decomposition and Review NLP Signals}
+I split total fulfillment time into two parts (clipping $1{,}316$ minor negative seller-approval timestamp inversions and $21$ negative transit timestamps at zero):
+\begin{equation}
+    \text{Total Fulfillment}_i = \underbrace{(t^{\text{carrier}}_i - t^{\text{approved}}_i)}_{\text{Seller Dispatch Lag}} + \underbrace{(t^{\text{delivered}}_i - t^{\text{carrier}}_i)}_{\text{Carrier Last-Mile Transit}},
+\end{equation}
+and define delivery delay as $\text{Delay}_i = t^{\text{delivered}}_i - t^{\text{estimated}}_i$ in days. Across all first orders, average seller dispatch lag is $2.81$ days and average carrier transit is $9.33$ days. Using Haversine great-circle distance between seller and buyer 5-digit ZIP centroids, I control for shipping distance ($\log(\text{distance}_{\text{km}}+1)$), whether the shipment crossed state lines ($\text{customer\_state} \neq \text{seller\_state}$), freight-to-price ratio, order price ($\log(\text{price}+1)$), payment method, product weight, grouped product categories, and purchase year-quarter fixed effects.
+
+A narrow keyword screen flags selected Portuguese and English phrases associated with late or missing deliveries and product defects. It is not a sentiment classifier: results are called keyword rates, and no claim is made that every flagged review is a complaint. Manual validation would be needed to estimate complaint prevalence.
+
+\section{Empirical Methodology}
+\subsection{Survival Analysis}
+For the post-delivery at-risk cohort ($N=92,514$), event time is measured from the first delivery to the next placed order. Customers without a subsequent order are censored at the latest purchase timestamp in the complete order table. I estimate Kaplan--Meier cumulative repeat-purchase curves by delay tier and fit an exploratory multivariable Cox model:
+\begin{equation}
+    h(t \mid \mathbf{Z}_i) = h_0(t)\exp(\beta_1 \mathbb{I}[\text{Delay}_i > 0] + \boldsymbol{\gamma}^\top \mathbf{Z}_i),
+\end{equation}
+where $\mathbf{Z}_i$ includes seller dispatch lag, carrier transit time, log price, freight ratio, log distance, interstate status, credit card payment, and Q4 peak season.
+
+\subsection{Doubly Robust Adjusted Associations (AIPW)}
+Let $D_i = \mathbb{I}[\text{Delay}_i > 0]$ indicate a late first delivery. To estimate an adjusted marginal contrast ($\mathbb{E}[Y_i(1) - Y_i(0)]$ under causal assumptions) on 180-day repeat purchase, review score, and low-rating probability ($\le 2$ stars), I use the Augmented Inverse Probability Weighting (AIPW) estimator \citep{robins1994estimation}:
+\begin{equation}
+    \hat{\tau}_{\text{AIPW}} = \frac{1}{n}\sum_{i=1}^n \left[\hat{\mu}_1(\mathbf{X}_i) + \frac{D_i\big(Y_i - \hat{\mu}_1(\mathbf{X}_i)\big)}{\hat{e}(\mathbf{X}_i)} - \hat{\mu}_0(\mathbf{X}_i) - \frac{(1-D_i)\big(Y_i - \hat{\mu}_0(\mathbf{X}_i)\big)}{1-\hat{e}(\mathbf{X}_i)}\right].
+\end{equation}
+Propensity and outcome models are estimated out of fold using five-fold cross-fitting. Propensities are clipped to $[0.02,0.98]$. Confidence intervals use a bootstrap of the cross-fitted influence values while holding fitted nuisance predictions fixed; they therefore do not include all nuisance-model uncertainty. Balance diagnostics include continuous covariates and one-hot encoded category and quarter indicators. These adjustments address only measured covariates. Consequently, estimates are described as adjusted associations and causal interpretation requires no important unmeasured confounding, adequate overlap, and correct implementation assumptions.
+
+\subsection{Prediction and Voucher Scenarios}
+Reviewed orders are divided chronologically: the earliest 60\% form the model-fitting set, the next 15\% form a validation set for selecting the model by ROC-AUC, and the latest 25\% form an untouched holdout. After selection, the chosen model is refit on the earliest 75\% and evaluated on the holdout. Voucher scenarios are not treatment-effect estimates: they assume a redemption probability, gross margin, and incremental repeat-purchase probability, and show sensitivity to alternative uplift assumptions. Risk thresholds are set from validation-period scores and evaluated on the later-period holdout.
+
+\section{Empirical Results}
+\subsection{Review and Repeat-Purchase Patterns (RQ1)}
+Across the 180-day eligible cohort ($N=63,038$), the on-time/early group averaged 4.27 stars and had a 1.77\% repeat-purchase rate. The corresponding figures were 3.64 stars and 1.44\% for delays greater than 0 through 3 days, 2.18 stars and 1.20\% for delays greater than 3 through 7 days, and 1.67 stars and 1.01\% for delays greater than 7 days. These are descriptive group differences. Keyword-hit rates are computed only among customers with review text (22,944, 715, 726, and 1,474 text reviews, respectively); they are exploratory and do not estimate complaint prevalence.
+
+\input{tables/tab_delay_buckets.tex}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig1_delay_gradient.pdf}
+    \caption{Customer review scores (a) and 180-day post-delivery repeat purchase rates (b) across first-delivered-order delay tiers ($N = 63,038$).}
+    \label{fig1:gradient}
+\end{figure}
+
+\subsection{Survival Patterns and Stage Decomposition (RQ2)}
+Figure~\ref{fig2:survival} shows the estimated cumulative incidence of a subsequent placed order over follow-up. The global log-rank test indicates differences among delay groups ($\chi^2=16.55$, $p=0.0009$); this is an unadjusted comparison. The multivariable Cox model includes $N=92,513$ customers and 1,803 repeat events (concordance=0.548). Carrier transit time is associated with a lower repeat-purchase hazard (HR=0.992, 95\% CI [0.987, 0.998], $p=0.005$). The proportional-hazards assumption has not been formally checked, so this model is exploratory.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig2_survival_and_decomposition.pdf}
+    \caption{Kaplan--Meier cumulative repurchase curves up to 365 days (a) and mean fulfillment time decomposition into seller dispatch lag versus carrier last-mile transit (b).}
+    \label{fig2:survival}
+\end{figure}
+
+\input{tables/tab_cox_ph.tex}
+
+\subsection{Adjusted Associations and Weighting Diagnostics (RQ2)}
+The cross-fitted AIPW estimates adjust for measured customer, order, category, and quarter covariates. The maximum absolute standardized mean difference across numeric and one-hot encoded covariates decreases from 0.370 before weighting to 0.194 after weighting. The post-weighting maximum remains above the conventional 0.10 guideline, so balance is incomplete. Propensity clipping, residual imbalance, and possible unmeasured confounding limit interpretation. Confidence intervals bootstrap the cross-fitted influence values while holding nuisance-model predictions fixed; they do not capture all model-fitting uncertainty.
+
+For 180-day repeat purchasing, the adjusted estimate is -0.56 percentage points (95\% CI [-0.93, -0.17]), compared with a raw difference of -0.58 percentage points. For review scores, the adjusted estimate is -1.768 stars (95\% CI [-1.831, -1.713]); for low ratings ($\leq 2$ stars), it is +46.61 percentage points (95\% CI [+44.90, +48.35]). These are adjusted associations, not established causal effects.
+
+\input{tables/tab_adjusted_aipw.tex}
+
+\subsection{Prediction and Illustrative Voucher Scenarios (RQ3)}
+The chronological holdout contains $N=23,184$ reviewed orders; 10.07\% have low ratings. Logistic regression achieved ROC-AUC 0.621, PR-AUC 0.230, and Brier score 0.086. Random forest achieved 0.671, 0.292, and 0.081, respectively. HistGradientBoosting achieved 0.684, 0.310, and 0.080.
+
+Voucher calculations are illustrative scenarios, not measured campaign effects. Under assumed gross margin 28\%, voucher cost 15 BRL, redemption probability 35\%, and incremental repeat probability 4.5\% per redeemer, the estimated net scenario value is -107,427 BRL for blanket targeting, -6,769 BRL for delay-only targeting, -4,420 BRL for the validation top-decile score threshold, and +212 BRL for risk plus an order-value gate. The assumed break-even order value is 1,190 BRL. For the value-aware segment, scenario net value ranges from -121 BRL at 2\% assumed uplift to +1,214 BRL at 12\% uplift, demonstrating that the sign depends on the assumed treatment response. No policy can be called profitable without experimental uplift evidence.
+
+\input{tables/tab_ml_roi.tex}
+\input{tables/tab_roi_sensitivity.tex}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figures/fig4_roi_simulation.pdf}
+    \caption{Simulated net CLV impact (BRL) and ROI across retention policies on the held-out test cohort ($N = 23{,}184$). The targeted-policy panel uses a separate, expanded vertical scale.}
+    \label{fig4:roi}
+\end{figure}
+
+\section{Limitations and Implications}
+The results are descriptive or adjusted observational associations, not proof that late delivery causes a change in retention. Residual confounding, selection into delivered first orders, and the 2016--2018 Olist setting limit interpretation. Repeat purchases are uncommon, and model performance may not transport to other marketplaces or periods. The Cox model's proportional-hazards assumption has not been formally checked, so its estimates are exploratory. Keyword flags are not validated sentiment labels. Voucher results are hypothetical scenarios under assumed uplift and redemption rates; only a randomized intervention could establish actual incremental value. The break-even rule is an accounting identity conditional on the chosen margin and uplift, not evidence that a voucher campaign is profitable.
+
+\section{Conclusion}
+Delivery delays, customer ratings, and repeat purchasing co-vary in this Olist cohort. These adjusted observational results and assumption-based voucher scenarios are not causal or profitability claims; they motivate prospective testing.
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

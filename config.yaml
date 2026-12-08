@@ -1,0 +1,37 @@
+project:
+  name: last-mile-delays-to-churn
+  random_seed: 42
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  duckdb_path: data/processed/olist_warehouse.duckdb
+  # Official Olist GitHub repository mirror + community fallback for all 9 tables
+  primary_base_url: https://raw.githubusercontent.com/olist/work-at-olist-data/master/datasets
+  fallback_base_url: https://raw.githubusercontent.com/Ganesh7699/Brazilian-E-Commerce-OList/main/archive
+  tables:
+    - olist_orders_dataset.csv
+    - olist_customers_dataset.csv
+    - olist_order_items_dataset.csv
+    - olist_order_payments_dataset.csv
+    - olist_order_reviews_dataset.csv
+    - olist_products_dataset.csv
+    - olist_sellers_dataset.csv
+    - olist_geolocation_dataset.csv
+    - product_category_name_translation.csv
+
+analysis:
+  delivered_status: delivered
+  min_followup_days: 180
+  horizon_days: 365
+  delay_buckets:
+    - [-999, 0, "On-Time / Early"]
+    - [0, 3, "Minor Delay (>0 to 3d)"]
+    - [3, 7, "Moderate Delay (>3 to 7d)"]
+    - [7, 9999, "Severe Delay (>7d)"]
+
+roi_simulation:
+  gross_margin_rate: 0.28
+  voucher_cost_brl: 15.0
+  voucher_redemption_prob: 0.35
+  retention_uplift_on_treated: 0.045  # Assumed incremental repeat probability among redeemers; scenario only

@@ -1,0 +1,40 @@
+# Environments
+.venv/
+venv/
+.mplconfig/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Data & Databases (reproducible via src/ingest.py)
+data/raw/*.csv
+data/raw/*.zip
+data/processed/*.duckdb
+data/processed/*.db
+data/processed/*.parquet
+data/processed/*.csv
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# Personal CV and previous standalone draft PDF; neither belongs in the paper package
+Farkhan_Mustafazade_CV_Latest.pdf
+paper__2_.pdf
+paper__2_.pdf.previous-draft
+
+# Optional local upload bundle; the paper/ source tree is the canonical copy
+paper.zip
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering
+\caption{Pre-Review Operational Risk Prediction and Simulated Retention ROI (Held-Out Test Set, $N = 23,184$)}
+\label{tab:ml_roi}
+\small
+\begin{tabular}{p{4.1cm}rrrrr}
+\toprule
+Policy & Targeted (\%) & Risk Capt. (\%) & Cost (BRL) & Margin (BRL) & Net BRL (ROI) \\
+\midrule
+Blanket campaign (all orders) & 100.0\% & 100.0\% & 121,716 & 14,289 & -107,427 (-88.3\%) \\
+Late-delivery trigger & 6.3\% & 21.7\% & 7,665 & 896 & -6,769 (-88.3\%) \\
+Validation risk top decile & 4.3\% & 23.2\% & 5,192 & 772 & -4,420 (-85.1\%) \\
+Value-aware risk + order-value gate & 0.3\% & 0.7\% & 388 & 601 & +212 (+54.6\%) \\
+\bottomrule
+\end{tabular}
+\end{table}

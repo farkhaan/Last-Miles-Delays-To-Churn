@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering
+\caption{Cox Proportional Hazards Model of Time-to-Repurchase (Concordance = 0.548)}
+\label{tab:cox_ph}
+\begin{tabular}{lrrrr}
+\toprule
+Covariate & Hazard Ratio & 95\% CI & Coef. ($\beta$) & $p$-value \\
+\midrule
+Late First Delivery ($\text{Delay} > 0$) & 0.868 & [0.738, 1.021] & -0.142 & 0.087 \\
+Seller Dispatch Lag (days) & 0.996 & [0.985, 1.007] & -0.004 & 0.464 \\
+Carrier Transit Time (days) & 0.992 & [0.987, 0.998] & -0.008 & 0.005 \\
+Log Order Price (BRL) & 0.985 & [0.940, 1.031] & -0.016 & 0.508 \\
+Freight-to-Price Ratio & 1.035 & [0.896, 1.195] & 0.034 & 0.640 \\
+Log Shipping Distance (km) & 0.966 & [0.936, 0.998] & -0.034 & 0.035 \\
+Interstate Shipment & 0.961 & [0.878, 1.052] & -0.040 & 0.385 \\
+Credit Card Payment & 1.004 & [0.920, 1.095] & 0.004 & 0.934 \\
+Q4 Peak Season & 0.879 & [0.786, 0.983] & -0.129 & 0.023 \\
+\bottomrule
+\end{tabular}
+\end{table}
